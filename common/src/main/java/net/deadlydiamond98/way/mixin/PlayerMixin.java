@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -58,11 +59,26 @@ public class PlayerMixin implements IWayPlayer {
     @Inject(method = "attack", at = @At("HEAD"), cancellable = true)
     private void way$attack(Entity entity, CallbackInfo ci) {
         Player player = (Player) (Object) this;
-        if (entity instanceof IWayPlayer wayPlayer && wayPlayer.way$getColor() == this.way$getColor()) {
+        if (entity instanceof IWayPlayer wayPlayer && this.way$isTeammate(wayPlayer)) {
             if (player instanceof ServerPlayer serverPlayer && WayServerCommands.NO_FRIENDLY_FIRE.getValue(serverPlayer)) {
                 ci.cancel();
             }
         }
+    }
+
+    @Inject(method = "canHarmPlayer", at = @At("HEAD"), cancellable = true)
+    private void way$canHarmPlayer(Player other, CallbackInfoReturnable<Boolean> cir) {
+        Player player = (Player) (Object) this;
+        if (other != player && other instanceof IWayPlayer wayOther && this.way$isTeammate(wayOther)) {
+            if (player instanceof ServerPlayer serverPlayer && WayServerCommands.NO_FRIENDLY_FIRE.getValue(serverPlayer)) {
+                cir.setReturnValue(false);
+            }
+        }
+    }
+
+    @Unique
+    private boolean way$isTeammate(IWayPlayer other) {
+        return !this.way$isClear() && !other.way$isClear() && other.way$getColor() == this.way$getColor();
     }
 
     @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
@@ -70,7 +86,7 @@ public class PlayerMixin implements IWayPlayer {
         this.way$showPlayer = nbt.getBoolean("showPlayerWAY");
         this.way$bypassOpt = nbt.getBoolean("bypassShowPlayerWAY");
         this.way$color = nbt.getInt("colorWAY");
-        this.way$isClear = nbt.getBoolean("clearWay");
+        this.way$isClear = !nbt.contains("clearWay") || nbt.getBoolean("clearWay");
         this.way$toggle = nbt.getBoolean("toggleWay");
         this.way$hideIfVisible = nbt.getBoolean("hideIfVisWay");
 
