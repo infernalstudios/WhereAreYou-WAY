@@ -110,8 +110,19 @@ publishing {
         }
     }
     repositories {
-        maven {
-            url "file://" + System.getenv("local_maven")
+        def localMaven = System.getenv('local_maven_url')
+        if (localMaven) {
+            maven {
+                url localMaven
+            }
         }
     }
+}
+
+publishMods {
+    file = tasks.named("jar").flatMap { it.archiveFile }
+}
+
+tasks.withType(me.modmuss50.mpp.PublishModTask).configureEach {
+    dependsOn("reobfJar")
 }
